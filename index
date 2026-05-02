@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>영문 타자왕 - 고은쌤</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #FFB7B2;
+            --secondary: #B2E2F2;
+            --accent: #FFDAC1;
+            --success: #6BCB77;
+            --danger: #FF6B6B;
+            --gold: #FFD700;
+        }
+
+        body {
+            font-family: 'Gaegu', cursive;
+            background: linear-gradient(135deg, #fdf2f8 0%, #e0f2fe 100%);
+            overflow: hidden;
+            touch-action: manipulation;
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .jua { font-family: 'Jua', sans-serif; }
+
+        /* 단어 구름 스타일 */
+        .word-node {
+            position: absolute;
+            transition: transform 0.1s linear, opacity 0.3s;
+            filter: drop-shadow(0 6px 8px rgba(0,0,0,0.08));
+            border-radius: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 28px;
+            background: white;
+            border: 3px solid var(--secondary);
+            z-index: 5;
+            animation: float-sway 3s ease-in-out infinite;
+            white-space: nowrap;
+        }
+
+        /* 아이템 스타일 */
+        .item-bonus { border-color: var(--gold); background: #fffdf0; box-shadow: 0 0 15px var(--gold); }
+        .item-heal { border-color: #ff85a2; background: #fff5f7; }
+        .item-freeze { border-color: #7dd3fc; background: #f0f9ff; }
+
+        @keyframes float-sway {
+            0%, 100% { margin-left: 0; }
+            50% { margin-left: 12px; }
+        }
+
+        /* O/X 피드백 효과 */
+        .feedback-effect {
+            position: absolute;
+            font-size: 8rem;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 50;
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(0.5);
+            font-family: 'Jua', sans-serif;
+        }
+
+        .effect-o { color: var(--success); text-shadow: 0 0 20px rgba(107, 203, 119, 0.5); }
+        .effect-x { color: var(--danger); text-shadow: 0 0 20px rgba(255, 107, 107, 0.5); }
+
+        @keyframes pop-effect {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+            30% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); }
+        }
+
+        .animate-pop { animation: pop-effect 0.6s ease-out forwards; }
+        .progress-bar-fill { transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        .btn-fancy { transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .btn-fancy:hover { transform: translateY(-5px) scale(1.05); filter: brightness(1.1); }
+        
+        .confetti { position: absolute; width: 12px; height: 12px; border-radius: 2px; z-index: 100; }
+        
+        .frozen { filter: saturate(0) contrast(0.8); }
+    </style>
+</head>
+<body>
+
+    <div id="app" class="w-[95%] max-w-2xl bg-white/80 backdrop-blur-md shadow-2xl rounded-[40px] relative overflow-hidden flex flex-col border-8 border-white" style="height: 90vh;">
+        
+        <!-- 헤더 -->
+        <div id="game-header" class="hidden p-6 bg-white/50 border-b-2 border-pink-100 flex justify-between items-center z-20">
+            <div class="flex flex-col items-start">
+                <span class="text-gray-400 text-sm">STAGE</span>
+                <span id="display-stage" class="text-3xl font-bold text-pink-500 jua leading-none">1</span>
+            </div>
+            <div class="flex flex-col items-center w-2/5">
+                <div class="w-full bg-gray-100 rounded-full h-5 mb-1 border-2 border-white shadow-inner overflow-hidden">
+                    <div id="energy-fill" class="bg-gradient-to-r from-red-400 to-pink-500 h-full progress-bar-fill" style="width: 100%"></div>
+                </div>
+                <div id="energy-text" class="text-xs font-bold text-gray-400 uppercase tracking-widest">Energy</div>
+            </div>
+            <div class="flex flex-col items-end">
+                <span class="text-gray-400 text-sm">SCORE</span>
+                <span id="display-score" class="text-3xl font-bold text-blue-400 jua leading-none">0</span>
+            </div>
+        </div>
+
+        <div id="screen-container" class="flex-grow relative overflow-hidden">
+            
+            <!-- 로그인 화면 -->
+            <div id="screen-login" class="absolute inset-0 flex flex-col items-center justify-center p-8 space-y-8 text-center">
+                <div class="relative">
+                    <h1 class="text-7xl font-bold text-pink-400 jua mb-2">영문 타자왕</h1>
+                    <div class="absolute -top-6 -right-10 text-5xl transform rotate-12">📚</div>
+                </div>
+                <p class="text-2xl text-gray-500 bg-pink-50 px-6 py-2 rounded-full">다양한 단어와 아이템이 추가되었어요!</p>
+                <div class="w-full max-w-sm space-y-4">
+                    <input type="text" id="nickname-input" placeholder="이름을 입력해줘!" class="w-full p-5 text-2xl border-4 border-pink-200 rounded-3xl focus:outline-none focus:border-pink-400 text-center shadow-inner">
+                    <button onclick="goToStageSelect()" class="btn-fancy w-full bg-pink-400 text-white text-3xl jua py-5 rounded-3xl shadow-[0_10px_0_rgb(244,114,182)] active:shadow-none active:translate-y-[10px]">도전하기!</button>
+                </div>
+                <div class="flex space-x-4 text-sm text-gray-400">
+                    <span>💎 보너스 점수</span>
+                    <span>❤️ 에너지 회복</span>
+                    <span>❄️ 시간 정지</span>
+                </div>
+                <p class="text-pink-300 font-bold text-xl mt-4">만든이: 고은쌤 ❤️</p>
+            </div>
+
+            <!-- 단계 선택 화면 -->
+            <div id="screen-levels" class="absolute inset-0 hidden flex flex-col items-center p-8 bg-white overflow-y-auto">
+                <h2 class="text-5xl text-blue-400 jua mb-8">도전할 단계를 골라봐!</h2>
+                <div id="level-grid" class="grid grid-cols-4 gap-4 w-full max-w-md pb-10">
+                    <!-- JS로 버튼 생성 -->
+                </div>
+                <button onclick="showScreen('login')" class="mt-4 text-gray-400 underline text-xl transition">처음으로</button>
+            </div>
+
+            <!-- 게임 진행 화면 -->
+            <div id="screen-game" class="absolute inset-0 hidden pointer-events-none">
+                <div id="word-container" class="absolute inset-0"></div>
+                <div id="feedback-layer" class="absolute inset-0"></div>
+            </div>
+
+            <!-- 게임 오버 화면 -->
+            <div id="screen-gameover" class="absolute inset-0 hidden flex flex-col items-center justify-center bg-white/95 p-8 text-center z-50">
+                <div class="text-8xl mb-4">😿</div>
+                <h2 class="text-6xl jua text-red-400 mb-4">앗, 에너지가 없어요!</h2>
+                <div class="bg-gray-50 p-8 rounded-[30px] border-4 border-gray-100 mb-8 w-full">
+                    <div class="text-2xl text-gray-400 mb-2">최종 기록</div>
+                    <div class="text-5xl jua text-blue-500"><span id="final-score">0</span> 점</div>
+                </div>
+                <button onclick="goToStageSelect()" class="btn-fancy bg-pink-400 text-white px-12 py-5 rounded-3xl text-3xl jua shadow-lg">다시 해볼까?</button>
+            </div>
+
+            <!-- 단계 클리어 화면 -->
+            <div id="screen-next-stage" class="absolute inset-0 hidden flex flex-col items-center justify-center bg-white/95 p-8 text-center z-40">
+                <div class="text-8xl mb-4">🌈</div>
+                <h2 class="text-6xl text-blue-400 jua mb-4">대단한 실력이에요!</h2>
+                <p id="stage-result-msg" class="text-3xl text-gray-600 mb-10 font-bold"></p>
+                <button onclick="goToStageSelect()" class="btn-fancy bg-blue-400 text-white px-12 py-5 rounded-3xl text-3xl jua shadow-lg">다음으로!</button>
+            </div>
+
+            <!-- 최종 우승 화면 -->
+            <div id="screen-victory" class="absolute inset-0 hidden flex flex-col items-center justify-center bg-gradient-to-br from-yellow-100 to-pink-100 p-8 text-center z-50">
+                <h1 class="text-7xl jua text-pink-500 drop-shadow-md animate-bounce">완벽 정복!</h1>
+                <div class="text-8xl mt-4 mb-4">🏆🎊🏆</div>
+                <p class="text-3xl text-blue-500 font-bold mb-6">진정한 영문 타자왕에 등극했습니다!</p>
+                <div class="bg-white p-10 rounded-[40px] shadow-2xl mb-10 border-8 border-yellow-200">
+                    <p class="text-6xl text-pink-500 jua"><span id="victory-score">0</span></p>
+                </div>
+                <button onclick="location.reload()" class="btn-fancy bg-white text-pink-500 border-4 border-pink-400 px-12 py-5 rounded-3xl text-3xl jua shadow-xl">처음부터 다시하기</button>
+                <div id="fireworks-container" class="absolute inset-0 pointer-events-none"></div>
+            </div>
+        </div>
+
+        <!-- 하단 입력창 -->
+        <div id="game-input-container" class="hidden p-8 bg-white border-t-4 border-pink-50 z-20">
+            <input type="text" id="answer-input" autocomplete="off" placeholder="뜻을 입력하고 Enter!" class="w-full p-6 text-3xl border-4 border-blue-100 rounded-[30px] focus:outline-none focus:border-blue-300 text-center shadow-inner">
+            <div class="text-center text-pink-300 font-bold text-lg mt-4">Teacher Go-eun English Typing Master</div>
+        </div>
+    </div>
+
+    <audio id="fanfare-sound" src="https://assets.mixkit.co/active_storage/sfx/2013/2013-preview.mp3"></audio>
+
+    <script>
+        // 대규모 단어 데이터베이스 (카테고리별)
+        const WORD_POOL = [
+            {en:"apple", ko:"사과"}, {en:"banana", ko:"바나나"}, {en:"carrot", ko:"당근"}, {en:"dragon", ko:"용"}, {en:"elephant", ko:"코끼리"},
+            {en:"flower", ko:"꽃"}, {en:"guitar", ko:"기타"}, {en:"honey", ko:"꿀"}, {en:"island", ko:"섬"}, {en:"jungle", ko:"정글"},
+            {en:"lemon", ko:"레몬"}, {en:"mountain", ko:"산"}, {en:"notebook", ko:"공책"}, {en:"ocean", ko:"바다"}, {en:"piano", ko:"피아노"},
+            {en:"rabbit", ko:"토끼"}, {en:"strawberry", ko:"딸기"}, {en:"tiger", ko:"호랑이"}, {en:"umbrella", ko:"우산"}, {en:"violin", ko:"바이올린"},
+            {en:"watermelon", ko:"수박"}, {en:"yellow", ko:"노랑"}, {en:"zebra", ko:"얼룩말"}, {en:"airplane", ko:"비행기"}, {en:"bread", ko:"빵"},
+            {en:"cheese", ko:"치즈"}, {en:"diamond", ko:"다이아몬드"}, {en:"earth", ko:"지구"}, {en:"forest", ko:"숲"}, {en:"galaxy", ko:"은하"},
+            {en:"hammer", ko:"망치"}, {en:"internet", ko:"인터넷"}, {en:"jacket", ko:"자켓"}, {en:"keyboard", ko:"키보드"}, {en:"ladder", ko:"사다리"},
+            {en:"mirror", ko:"거울"}, {en:"nurse", ko:"간호사"}, {en:"octopus", ko:"문어"}, {en:"pancakes", ko:"팬케이크"}, {en:"rainbow", ko:"무지개"},
+            {en:"snake", ko:"뱀"}, {en:"telescope", ko:"망원경"}, {en:"ufo", ko:"유에프오"}, {en:"volcano", ko:"화산"}, {en:"whale", ko:"고래"},
+            {en:"x-ray", ko:"엑스레이"}, {en:"yacht", ko:"요트"}, {en:"zoo", ko:"동물원"}, {en:"actor", ko:"배우"}, {en:"bottle", ko:"병"},
+            {en:"camera", ko:"카메라"}, {en:"doctor", ko:"의사"}, {en:"engine", ko:"엔진"}, {en:"friend", ko:"친구"}, {en:"garden", ko:"정원"},
+            {en:"heart", ko:"심장"}, {en:"ink", ko:"잉크"}, {en:"juice", ko:"주스"}, {en:"kite", ko:"연"}, {en:"lamp", ko:"램프"},
+            {en:"morning", ko:"아침"}, {en:"night", ko:"밤"}, {en:"orange", ko:"오렌지"}, {en:"pizza", ko:"피자"}, {en:"quiet", ko:"조용한"},
+            {en:"radio", ko:"라디오"}, {en:"school", ko:"학교"}, {en:"table", ko:"탁자"}, {en:"uncle", ko:"삼촌"}, {en:"voice", ko:"목소리"},
+            {en:"weather", ko:"날씨"}, {en:"young", ko:"젊은"}, {en:"zero", ko:"영"}, {en:"angry", ko:"화난"}, {en:"bright", ko:"밝은"},
+            {en:"clean", ko:"깨끗한"}, {en:"dream", ko:"꿈"}, {en:"energy", ko:"에너지"}, {en:"funny", ko:"웃긴"}, {en:"great", ko:"위대한"},
+            {en:"happy", ko:"행복한"}, {en:"inside", ko:"안에"}, {en:"joy", ko:"기쁨"}, {en:"kind", ko:"친절한"}, {en:"lucky", ko:"운좋은"},
+            {en:"music", ko:"음악"}, {en:"nature", ko:"자연"}, {en:"often", ko:"자주"}, {en:"party", ko:"파티"}, {en:"quickly", ko:"빨리"},
+            {en:"river", ko:"강"}, {en:"smile", ko:"미소"}, {en:"today", ko:"오늘"}, {en:"useful", ko:"유용한"}, {en:"visit", ko:"방문하다"},
+            {en:"world", ko:"세상"}, {en:"yoga", ko:"요가"}, {en:"alarm", ko:"알람"}, {en:"beach", ko:"해변"}, {en:"circle", ko:"동그라미"},
+            {en:"dance", ko:"춤"}, {en:"every", ko:"모든"}, {en:"field", ko:"들판"}, {en:"giant", ko:"거인"}, {en:"hobby", ko:"취미"},
+            {en:"idea", ko:"생각"}, {en:"jump", ko:"점프"}, {en:"knife", ko:"칼"}, {en:"leaf", ko:"잎"}, {en:"movie", ko:"영화"},
+            {en:"north", ko:"북쪽"}, {en:"olive", ko:"올리브"}, {en:"pepper", ko:"후추"}, {en:"queen", ko:"여왕"}, {en:"rock", ko:"바위"},
+            {en:"star", ko:"별"}, {en:"train", ko:"기차"}, {en:"under", ko:"아래에"}, {en:"village", ko:"마을"}, {en:"window", ko:"창문"},
+            {en:"yard", ko:"마당"}, {en:"brave", ko:"용감한"}, {en:"cloud", ko:"구름"}, {en:"danger", ko:"위험"}, {en:"early", ko:"일찍"},
+            {en:"future", ko:"미래"}, {en:"gold", ko:"금"}, {en:"honest", ko:"정직한"}, {en:"image", ko:"이미지"}, {en:"joker", ko:"조커"},
+            {en:"knock", ko:"두드리다"}, {en:"light", ko:"빛"}, {en:"money", ko:"돈"}, {en:"noble", ko:"귀족"}, {en:"owner", ko:"주인"},
+            {en:"paper", ko:"종이"}, {en:"ruler", ko:"자"}, {en:"silver", ko:"은"}, {en:"taste", ko:"맛"}, {en:"unique", ko:"독특한"}
+        ];
+
+        // 섞기 함수
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        const state = {
+            nickname: "", score: 0, energy: 100, currentStage: 1, 
+            fallingWords: [], stageClearCount: 0, wordsProcessed: 0, 
+            gameActive: false, isFrozen: false
+        };
+
+        const container = document.getElementById('word-container');
+        const feedbackLayer = document.getElementById('feedback-layer');
+        const ansInput = document.getElementById('answer-input');
+
+        function showScreen(screenId) {
+            ['login', 'levels', 'game', 'gameover', 'next-stage', 'victory'].forEach(s => document.getElementById(`screen-${s}`).classList.add('hidden'));
+            document.getElementById(`screen-${screenId}`).classList.remove('hidden');
+            const isGame = screenId === 'game';
+            document.getElementById('game-header').classList.toggle('hidden', !isGame);
+            document.getElementById('game-input-container').classList.toggle('hidden', !isGame);
+        }
+
+        function goToStageSelect() {
+            const nick = document.getElementById('nickname-input').value.trim();
+            if(!nick && state.nickname === "") { alert("이름을 입력해줘!"); return; }
+            if(!state.nickname) state.nickname = nick;
+            const grid = document.getElementById('level-grid');
+            grid.innerHTML = '';
+            for(let i=1; i<=20; i++) {
+                const btn = document.createElement('button');
+                btn.className = "bg-white border-2 border-gray-100 p-4 rounded-2xl text-2xl font-bold text-gray-600 hover:border-pink-300 hover:text-pink-400 hover:bg-pink-50 transition btn-fancy shadow-sm";
+                btn.innerText = i;
+                btn.onclick = () => startGame(i);
+                grid.appendChild(btn);
+            }
+            showScreen('levels');
+        }
+
+        function startGame(level) {
+            state.currentStage = level;
+            state.energy = 100;
+            state.fallingWords = [];
+            state.stageClearCount = 0;
+            state.wordsProcessed = 0;
+            state.gameActive = true;
+            state.isFrozen = false;
+            document.getElementById('display-stage').innerText = level;
+            document.getElementById('display-score').innerText = state.score;
+            updateEnergyBar();
+            showScreen('game');
+            container.innerHTML = '';
+            feedbackLayer.innerHTML = '';
+            ansInput.value = '';
+            ansInput.focus();
+
+            // 이번 스테이지 단어들 무작위로 고르기
+            const shuffledPool = shuffle([...WORD_POOL]);
+            const wordsToSpawn = shuffledPool.slice(0, 20);
+            let wordIdx = 0;
+
+            // 첫 단어 즉시 생성
+            spawnWord(wordsToSpawn[wordIdx++]);
+
+            const spawnInterval = 3500 - (level * 50); 
+            const spawner = setInterval(() => {
+                if (!state.gameActive) { clearInterval(spawner); return; }
+                if (wordIdx >= 20) { clearInterval(spawner); return; }
+                spawnWord(wordsToSpawn[wordIdx++]);
+            }, spawnInterval);
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function spawnWord(wordData) {
+            const div = document.createElement('div');
+            div.className = "word-node jua text-2xl text-gray-700 shadow-sm";
+            
+            // 게이미피케이션 요소 확률적 적용 (보너스, 힐, 프리즈)
+            const rand = Math.random();
+            let type = 'normal';
+            if(rand < 0.08) { // 8% 확률로 보너스
+                div.classList.add('item-bonus');
+                div.innerHTML = `💎 ${wordData.en}`;
+                type = 'bonus';
+            } else if(rand < 0.14) { // 6% 확률로 힐
+                div.classList.add('item-heal');
+                div.innerHTML = `❤️ ${wordData.en}`;
+                type = 'heal';
+            } else if(rand < 0.20) { // 6% 확률로 프리즈
+                div.classList.add('item-freeze');
+                div.innerHTML = `❄️ ${wordData.en}`;
+                type = 'freeze';
+            } else {
+                div.innerText = wordData.en;
+            }
+
+            const x = Math.random() * (container.clientWidth - 180);
+            const speed = 0.4 + (state.currentStage * 0.04); 
+            const wordObj = { el: div, en: wordData.en, ko: wordData.ko, x: x, y: -60, speed: speed, active: true, type: type };
+            container.appendChild(div);
+            state.fallingWords.push(wordObj);
+        }
+
+        function gameLoop() {
+            if (!state.gameActive) return;
+
+            if (!state.isFrozen) {
+                state.fallingWords.forEach((word) => {
+                    if (!word.active) return;
+                    word.y += word.speed;
+                    word.el.style.transform = `translate(${word.x}px, ${word.y}px)`;
+
+                    if (word.y > container.clientHeight) {
+                        word.active = false;
+                        word.el.style.opacity = '0';
+                        setTimeout(() => word.el.remove(), 300);
+                        state.energy -= 4; 
+                        updateEnergyBar();
+                        state.wordsProcessed++;
+                        showFeedback(word.x + 75, container.clientHeight - 50, 'X');
+                        checkEndStage();
+                    }
+                });
+            }
+
+            if (state.energy <= 0) { endGame(); return; }
+            requestAnimationFrame(gameLoop);
+        }
+
+        function updateEnergyBar() {
+            const fill = document.getElementById('energy-fill');
+            fill.style.width = `${Math.max(0, state.energy)}%`;
+            if (state.energy < 30) fill.className = "bg-red-500 h-full progress-bar-fill";
+            else fill.className = "bg-gradient-to-r from-red-400 to-pink-500 h-full progress-bar-fill";
+        }
+
+        ansInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const val = ansInput.value.trim();
+                const matched = state.fallingWords.find(w => w.active && w.ko === val);
+
+                if (matched) {
+                    const rect = matched.el.getBoundingClientRect();
+                    const contRect = container.getBoundingClientRect();
+                    showFeedback(rect.left - contRect.left + rect.width / 2, rect.top - contRect.top + rect.height / 2, 'O');
+
+                    matched.active = false;
+                    applyItemEffect(matched.type);
+
+                    state.score += (10 * state.currentStage);
+                    state.stageClearCount++;
+                    state.wordsProcessed++;
+                    document.getElementById('display-score').innerText = state.score;
+                    
+                    matched.el.style.opacity = '0';
+                    setTimeout(() => { matched.el.remove(); checkEndStage(); }, 200);
+                } else if (val !== "") {
+                    showFeedback(container.clientWidth / 2, container.clientHeight / 2, 'X');
+                }
+                ansInput.value = '';
+            }
+        });
+
+        function applyItemEffect(type) {
+            if (type === 'bonus') {
+                state.score += 50; // 추가 점수
+            } else if (type === 'heal') {
+                state.energy = Math.min(100, state.energy + 15); // 에너지 회복
+                updateEnergyBar();
+            } else if (type === 'freeze') {
+                state.isFrozen = true;
+                container.classList.add('frozen');
+                setTimeout(() => {
+                    state.isFrozen = false;
+                    container.classList.remove('frozen');
+                }, 3000); // 3초 정지
+            }
+        }
+
+        function showFeedback(x, y, type) {
+            const div = document.createElement('div');
+            div.className = `feedback-effect effect-${type.toLowerCase()} animate-pop`;
+            div.style.left = `${x}px`;
+            div.style.top = `${y}px`;
+            div.innerText = type;
+            feedbackLayer.appendChild(div);
+            setTimeout(() => div.remove(), 600);
+        }
+
+        function checkEndStage() {
+            if (state.wordsProcessed >= 20) {
+                state.gameActive = false;
+                setTimeout(() => {
+                    if (state.stageClearCount >= 15) {
+                        if (state.currentStage === 20) triggerVictory();
+                        else {
+                            document.getElementById('stage-result-msg').innerText = `${state.stageClearCount}개 성공! 대단해요!`;
+                            showScreen('next-stage');
+                        }
+                    } else endGame();
+                }, 800);
+            }
+        }
+
+        function endGame() {
+            state.gameActive = false;
+            document.getElementById('final-score').innerText = state.score;
+            showScreen('gameover');
+        }
+
+        function triggerVictory() {
+            state.gameActive = false;
+            document.getElementById('victory-score').innerText = state.score;
+            try { document.getElementById('fanfare-sound').play(); } catch(e){}
+            showScreen('victory');
+            startFireworks();
+        }
+
+        function startFireworks() {
+            const colors = ['#FFB7B2', '#B2E2F2', '#FFDAC1', '#E2F0CB', '#FF9AA2'];
+            for(let i=0; i<100; i++) {
+                setTimeout(() => {
+                    const f = document.createElement('div');
+                    f.className = 'confetti';
+                    f.style.left = Math.random() * 100 + '%';
+                    f.style.top = Math.random() * 100 + '%';
+                    f.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                    document.getElementById('fireworks-container').appendChild(f);
+                    const ani = f.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${(Math.random()-0.5)*700}px, ${(Math.random()-0.5)*700}px) scale(0)`, opacity: 0 }], { duration: 1500 + Math.random() * 1000 });
+                    ani.onfinish = () => f.remove();
+                }, i * 30);
+            }
+        }
+    </script>
+</body>
+</html>
